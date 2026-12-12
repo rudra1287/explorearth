@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                 String               @id @default(cuid()) @db.VarChar(30)
+  username           String               @unique @db.VarChar(24)
+  displayName        String               @db.VarChar(50)
+  passwordHash       String               @db.VarChar(60)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  lastSeenAt         DateTime?
+  sessions           Session[]
+  memberships        ConversationMember[]
+  messages           Message[]
+  messageReactions   MessageReaction[]
+  profile            UserProfile?
+  friendshipsAsLeft  Friendship[]         @relation("FriendshipLeft")
+  friendshipsAsRight Friendship[]         @relation("FriendshipRight")
+  friendshipRequests Friendship[]         @relation("FriendshipRequester")
+  blocksCreated      BlockedUser[]        @relation("Blocker")
+  blocksReceived     BlockedUser[]        @relation("Blocked")
+}
+
+model Session {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tokenHash String   @unique @db.Char(64)
+  userId    String   @db.VarChar(30)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model UserProfile {
+  userId            String            @id @db.VarChar(30)
+  bio               String            @default("") @db.VarChar(160)
+  avatarContentType String?           @db.VarChar(32)
+  avatarData        Bytes?            @db.ByteA
+  coverContentType  String?           @db.VarChar(32)
+  coverData         Bytes?            @db.ByteA
+  visibility        ProfileVisibility @default(FRIENDS)
+  showOnline        Boolean           @default(true)
+  showLastSeen      Boolean           @default(true)
+  readReceipts      Boolean           @default(true)
+  notifications     Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id        String               @id @default(cuid()) @db.VarChar(30)
+  directKey String               @unique @db.VarChar(61)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  members   ConversationMember[]
+  messages  Message[]
+}
+
+model ConversationMember {
+  conversationId String       @db.VarChar(30)
+  userId         String       @db.VarChar(30)
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, joinedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid()) @db.VarChar(30)
+  conversationId String       @db.VarChar(30)
+  senderId       String       @db.VarChar(30)
+  body           String?      @db.VarChar(4000)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  attachment     MessageAttachment?
+  reactions      MessageReaction[]
+  editedAt       DateTime?
+  deletedAt      DateTime?
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model MessageAttachment {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  messageId   String   @unique @db.VarChar(30)
+  fileName    String   @db.VarChar(255)
+  contentType String   @db.VarChar(127)
+  size        Int
+  data        Bytes    @db.ByteA
+  createdAt   DateTime @default(now())
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model MessageReaction {
+  messageId String   @db.VarChar(30)
+  userId    String   @db.VarChar(30)
+  emoji     String   @db.VarChar(8)
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model Friendship {
+  id            String           @id @default(cuid()) @db.VarChar(30)
+  leftUserId    String           @db.VarChar(30)
+  rightUserId   String           @db.VarChar(30)
+  requestedById String           @db.VarChar(30)
+  status        FriendshipStatus @default(PENDING)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  leftUser      User             @relation("FriendshipLeft", fields: [leftUserId], references: [id], onDelete: Cascade)
+  rightUser     User             @relation("FriendshipRight", fields: [rightUserId], references: [id], onDelete: Cascade)
+  requestedBy   User             @relation("FriendshipRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  @@unique([leftUserId, rightUserId])
+  @@index([leftUserId, status])
+  @@index([rightUserId, status])
+  @@index([requestedById, status])
+}
+
+model BlockedUser {
+  blockerId String   @db.VarChar(30)
+  blockedId String   @db.VarChar(30)
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+enum ProfileVisibility {
+  FRIENDS
+  PUBLIC
+}

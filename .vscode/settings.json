@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "auxly": {
+      "command": "node",
+      "args": [
+        "/home/codespace/.vscode-remote/extensions/tzamun-arabia.auxly-extension-0.1.8/dist/mcp-server/index.js"
+      ],
+      "env": {
+        "AUXLY_WORKSPACE_PATH": "/workspaces/explorearth",
+        "AUXLY_API_URL": "https://auxly.tzamun.com"
+      }
+    }
+  }
+}
